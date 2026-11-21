@@ -56,22 +56,25 @@ public class JavaFXApp extends Application {
     Pane root;
     Rectangle player;
     Rectangle target;
-    Rectangle bullet;
 
     double rawLX = 0;
     double rawLY = 0;
-    double rawRX = 0;
-    double rawRY = 0;
 
     boolean btnShoot;
+    boolean keyShoot;
 
     boolean dpadLeft, dpadRight, dpadUp, dpadDown;
+    boolean aimUp, aimRight, aimDown, aimLeft;
+    boolean keyAimUp, keyAimRight, keyAimDown, keyAimLeft;
     boolean keyUp, keyDown, keyLeft, keyRight;
 
     Random random = new Random();
 
     List<Bullet> bullets = new ArrayList<>();
     long lastShootTime = 0;
+    // Ostatni kierunek celowania (start: w prawo)
+    double lastAimX = 10.0;
+    double lastAimY = 0.0;
 
     public static void main(String[] args) { launch(args); }
 
@@ -91,21 +94,32 @@ public class JavaFXApp extends Application {
 
         Scene scene = new Scene(root, 960, 600);
 
+        // WASD = ruch, strzałki = kierunek strzału
         scene.setOnKeyPressed(e -> {
             switch (e.getCode()) {
-                case W: case UP: keyUp = true; break;
-                case S: case DOWN: keyDown = true; break;
-                case A: case LEFT: keyLeft = true; break;
-                case D: case RIGHT: keyRight = true; break;
+                case W: keyUp = true; break;
+                case S: keyDown = true; break;
+                case A: keyLeft = true; break;
+                case D: keyRight = true; break;
+                case UP: keyAimUp = true; break;
+                case DOWN: keyAimDown = true; break;
+                case LEFT: keyAimLeft = true; break;
+                case RIGHT: keyAimRight = true; break;
+                case SPACE: keyShoot = true; break;
             }
         });
 
         scene.setOnKeyReleased(e -> {
             switch (e.getCode()) {
-                case W: case UP: keyUp = false; break;
-                case S: case DOWN: keyDown = false; break;
-                case A: case LEFT: keyLeft = false; break;
-                case D: case RIGHT: keyRight = false; break;
+                case W: keyUp = false; break;
+                case S: keyDown = false; break;
+                case A: keyLeft = false; break;
+                case D: keyRight = false; break;
+                case UP: keyAimUp = false; break;
+                case DOWN: keyAimDown = false; break;
+                case LEFT: keyAimLeft = false; break;
+                case RIGHT: keyAimRight = false; break;
+                case SPACE: keyShoot = false; break;
             }
         });
 
@@ -123,18 +137,18 @@ public class JavaFXApp extends Application {
                     // Zapisujemy surowe wartości
                     rawLX = newV.pad_state.LX;
                     rawLY = newV.pad_state.LY;
-                    rawRX = newV.pad_state.RX;
-                    rawRY = newV.pad_state.RY;
-
-                    // WYŚWIETL TO W KONSOLI, ABY ZOBACZYĆ CO NAPRAWDĘ ZWRACA C:
-                    System.out.println("LX: " + rawLX + " LY: " + rawLY + " | RX: " + rawRX + " RY: " + rawRY);
 
                     dpadLeft = newV.pad_state.buttons[14];
                     dpadRight = newV.pad_state.buttons[12];
                     dpadUp = newV.pad_state.buttons[11];
                     dpadDown = newV.pad_state.buttons[13];
 
-                    btnShoot = newV.pad_state.buttons[1];4
+                    aimUp = newV.pad_state.buttons[7];     // 1 = N
+                    aimRight = newV.pad_state.buttons[8];  // 2 = E
+                    aimDown = newV.pad_state.buttons[9];   // 3 = S
+                    aimLeft = newV.pad_state.buttons[10];  // 4 = W
+
+                    btnShoot = newV.pad_state.buttons[1];  // TR = spust
                 }
             });
         });
@@ -184,35 +198,37 @@ private void updateGame() {
         if (dpadUp) moveY = -1.0;
         if (dpadDown) moveY = 1.0;
 
-        double bulletSpeedX = 0;
-        double bulletSpeedY = 0;
-        double rightDeadzone = 15.0;
+        // Kierunek strzału: pad 1–4 + strzałki 
+        final double bulletSpeed = 10.0;
+        double dirX = 0;
+        double dirY = 0;
+        if (aimLeft || keyAimLeft) dirX -= 1;
+        if (aimRight || keyAimRight) dirX += 1;
+        if (aimUp || keyAimUp) dirY -= 1;
+        if (aimDown || keyAimDown) dirY += 1;
 
-        if (Math.abs(rawRX) > rightDeadzone) {
-                bulletSpeedX = (rawRX / 128.0) * 10.0; // Prędkość 10.0 px/klatkę
-            }
-        if (Math.abs(rawRY) > rightDeadzone) {
-               bulletSpeedY = (rawRY / 128.0) * 10.0;
-            }
+        double bulletSpeedX;
+        double bulletSpeedY;
+        if (dirX != 0 || dirY != 0) {
+            double len = Math.sqrt(dirX * dirX + dirY * dirY);
+            bulletSpeedX = (dirX / len) * bulletSpeed;
+            bulletSpeedY = (dirY / len) * bulletSpeed;
+            lastAimX = bulletSpeedX;
+            lastAimY = bulletSpeedY;
+        } else {
+            // Brak wciśniętego kierunku - ostatni znany kierunek
+            bulletSpeedX = lastAimX;
+            bulletSpeedY = lastAimY;
+        }
 
-        boolean isAiming = (bulletSpeedX != 0 || bulletSpeedY != 0);
-
-        // 1. Obsługa wystrzału pocisku (np. maksymalnie raz na 200 milisekund)
+        // Obsługa wystrzału (TR lub spacja, cooldown 200 ms)
         long now = System.currentTimeMillis();
-        if (btnShoot && (now - lastShootTime > 200)) {
+        if ((btnShoot || keyShoot) && (now - lastShootTime > 200)) {
             lastShootTime = now;
 
-            if (!isAiming) {
-                bulletSpeedX = 10.0;
-                bulletSpeedY = 0.0;
-            }
-
-
-    // Tworzymy pocisk w centrum gracza (środek prostokąta gracza)
             double startX = player.getTranslateX() + 11;
             double startY = player.getTranslateY() + 11;
 
-    // Domyślnie leci w prawo (lub w górę - do wyboru: speedX=8, speedY=0)
             Bullet b = new Bullet(startX, startY, bulletSpeedX, bulletSpeedY);
             bullets.add(b);
             root.getChildren().add(b.shape);
