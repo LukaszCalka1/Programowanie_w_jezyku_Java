@@ -1,343 +1,287 @@
-import javafx.application.*;
-import javafx.stage.*;
-import javafx.scene.*;
-import javafx.scene.layout.*;
-import javafx.scene.control.*;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Alert.AlertType;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.stage.Stage;
+import javafx.scene.Scene;
+import javafx.scene.layout.Pane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.animation.AnimationTimer;
+import javafx.concurrent.Service;
+import javafx.concurrent.Task;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
-import javafx.concurrent.*;
-
-import javafx.beans.*;
-import javafx.beans.value.*;
-
-import gp.*;
-
-
-
-class P_move
- {
-  Gp_values pad_state;
-  
-  public P_move(Gp_values pad_state) {
-        this.pad_state = pad_state;
-    }
-
- }
- 
+import java.util.Random;
+import gp.Gp;
+import gp.Gp_values;
 
 
 
-class G_task extends Task<P_move>
- {
-   Gp gamepad;
-   final int VENDOR_ID   = 0x0810;
+class P_move {
+    Gp_values pad_state;
+    public P_move(Gp_values pad_state) { this.pad_state = pad_state; }
+}
 
-   public G_task()
-   {
-    gamepad = new Gp();
-    int result = gamepad.gp_open(VENDOR_ID, 0x0001);
-    if(result == -1) System.out.println("gamepad not opened");
-   }
-  
-  @Override
-  protected P_move call() throws Exception
-   {
+class G_task extends Task<P_move> {
+    Gp gamepad;
+    final int VENDOR_ID = 0x0810;
 
-   while(true)
-     {
+    @Override
+    protected P_move call() throws Exception {
+        gamepad = new Gp();
+        int result = gamepad.gp_open(VENDOR_ID, 0x0001);
 
-    Gp_values curr_v = gamepad.get_values();
-
-    P_move move = new P_move(curr_v);
-
-
-
-
-     /*
-      System.out.println("Task's call method");
-   
-      p_move.x = 10 + i;
-      p_move.y = 10 + i;
-            
-      updateValue(null); 
-      updateValue(p_move);  
-
-      System.out.println("i=" + i);
-      
-      i++;
-      
-      System.out.println("x = " +  p_move.x + "y = " +  p_move.y); 
-      
-      
-      if(i == 10) 
-       {
-        updateValue(null); 
-        break;
-       }
-     */
-      updateValue(move);
-            
-      try {
-        Thread.sleep(16);
+        while (!isCancelled()) {
+            if (result != -1) {
+                try {
+                    updateValue(new P_move(gamepad.get_values()));
+                } catch (Exception e) {
+                    // Ignorujemy błędy odczytu
+                }
+            }
+            Thread.sleep(16);
         }
-      catch (InterruptedException ex)
-       {
-        System.out.println("catch method");
-        break;
-       }
-       }
-
-
-
-
-    
-    
-      return null;
+        return null;
     }
- }
+}
 
- class Game_service extends Service<P_move>
-  {
-  
-   Task t; 
-   
-   public Game_service()
-    {
-   
+class Game_service extends Service<P_move> {
+    @Override
+    protected Task<P_move> createTask() { return new G_task(); }
+}
+
+public class JavaFXApp extends Application {
+    Game_service g_s;
+    Pane root;
+    Rectangle player;
+    Rectangle target;
+    Rectangle bullet;
+
+    double rawLX = 0;
+    double rawLY = 0;
+    double rawRX = 0;
+    double rawRY = 0;
+
+    boolean btnShoot;
+
+    boolean dpadLeft, dpadRight, dpadUp, dpadDown;
+    boolean keyUp, keyDown, keyLeft, keyRight;
+
+    Random random = new Random();
+
+    List<Bullet> bullets = new ArrayList<>();
+    long lastShootTime = 0;
+
+    public static void main(String[] args) { launch(args); }
+
+    @Override
+    public void start(Stage stage) {
+        root = new Pane();
+        root.setStyle("-fx-background-color: #222222;");
+
+        player = new Rectangle(30, 30, Color.DODGERBLUE);
+        player.setTranslateX(465);
+        player.setTranslateY(285);
+
+        target = new Rectangle(30, 30, Color.CRIMSON);
+        respawnTarget();
+
+        root.getChildren().addAll(player, target);
+
+        Scene scene = new Scene(root, 960, 600);
+
+        scene.setOnKeyPressed(e -> {
+            switch (e.getCode()) {
+                case W: case UP: keyUp = true; break;
+                case S: case DOWN: keyDown = true; break;
+                case A: case LEFT: keyLeft = true; break;
+                case D: case RIGHT: keyRight = true; break;
+            }
+        });
+
+        scene.setOnKeyReleased(e -> {
+            switch (e.getCode()) {
+                case W: case UP: keyUp = false; break;
+                case S: case DOWN: keyDown = false; break;
+                case A: case LEFT: keyLeft = false; break;
+                case D: case RIGHT: keyRight = false; break;
+            }
+        });
+
+
+
+        stage.setScene(scene);
+        stage.setTitle("Square Collector");
+        stage.show();
+
+        g_s = new Game_service();
+        g_s.valueProperty().addListener((obs, oldV, newV) -> {
+            Platform.runLater(() -> {
+                if (newV != null && newV.pad_state != null) {
+
+                    // Zapisujemy surowe wartości
+                    rawLX = newV.pad_state.LX;
+                    rawLY = newV.pad_state.LY;
+                    rawRX = newV.pad_state.RX;
+                    rawRY = newV.pad_state.RY;
+
+                    // WYŚWIETL TO W KONSOLI, ABY ZOBACZYĆ CO NAPRAWDĘ ZWRACA C:
+                    System.out.println("LX: " + rawLX + " LY: " + rawLY + " | RX: " + rawRX + " RY: " + rawRY);
+
+                    dpadLeft = newV.pad_state.buttons[14];
+                    dpadRight = newV.pad_state.buttons[12];
+                    dpadUp = newV.pad_state.buttons[11];
+                    dpadDown = newV.pad_state.buttons[13];
+
+                    btnShoot = newV.pad_state.buttons[1];4
+                }
+            });
+        });
+        g_s.start();
+
+
+
+        AnimationTimer timer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                updateGame();
+            }
+        };
+        timer.start();
     }
-   
-   protected Task createTask() 
-    {
-     t = new G_task();  
-   
-     return t;
-  
+
+class Bullet {
+    Rectangle shape;
+    double speedX, speedY;
+
+    public Bullet(double x, double y, double speedX, double speedY) {
+        // Mały żółty pocisk
+        shape = new Rectangle(8, 8, Color.YELLOW);
+        shape.setTranslateX(x);
+        shape.setTranslateY(y);
+        this.speedX = speedX;
+        this.speedY = speedY;
     }
- 
-   }
- 
- 
- 
+}
+
+private void updateGame() {
+        double moveX = 0;
+        double moveY = 0;
 
 
-public class JavaFXApp extends Application implements ChangeListener<P_move> 
- {
+        //boolean shoot = false;
 
-  Stage stage;
+        // 1. Klawiatura ma najwyższy priorytet
+        if (keyLeft) moveX = -1.0;
+        if (keyRight) moveX = 1.0;
+        if (keyUp) moveY = -1.0;
+        if (keyDown) moveY = 1.0;
 
-  Game_service g_s;
-    
-  public static void main(String[] args) {
-            launch(args);
-	        }
+        // 2. D-Pad (krzyżak)
+        if (dpadLeft) moveX = -1.0;
+        if (dpadRight) moveX = 1.0;
+        if (dpadUp) moveY = -1.0;
+        if (dpadDown) moveY = 1.0;
 
-@Override
-  public void start(Stage primaryStage) {
-  primaryStage.setTitle("JavaFX App");
-  
-  stage = primaryStage;
+        double bulletSpeedX = 0;
+        double bulletSpeedY = 0;
+        double rightDeadzone = 15.0;
 
-  Menu menu1 = new Menu("File");
-    
-  MenuItem menuItem1 = new MenuItem("Item 1");
-
-  MenuItem menuItem2 = new MenuItem("Exit");
-  
-  menuItem2.setOnAction(e -> {
-                              System.out.println("Exit Selected");
-                              
-                              exit_dialog();
-
-                             });
-  
-  menu1.getItems().add(menuItem1);
-  menu1.getItems().add(menuItem2);
-
-	
-  MenuBar menuBar = new MenuBar();
-  
-  menuBar.getMenus().add(menu1);
-  					
-  VBox vBox = new VBox(menuBar);
-						
-  Scene scene = new Scene(vBox, 960, 600);
-							
-  primaryStage.setScene(scene);
-  
-  primaryStage.setOnCloseRequest(e -> {
-                                       e.consume();
-                                       exit_dialog();
-                                      });
-                                      
-  g_s = new Game_service();
- 
-  g_s.valueProperty().addListener(this::changed);     
-  
-  g_s.start();    
-  
-  primaryStage.show();
-  
- }
- 
-  public void changed(ObservableValue<? extends P_move> observable,
-                      P_move oldValue,
-                      P_move newValue) 
-   {
-    if(newValue != null && newValue.pad_state != null)
-
-
-    for(int i = 0; i < newValue.pad_state.buttons.length; i++)
-        {
-         switch(i)
-          {
-           case 0:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("TL");
+        if (Math.abs(rawRX) > rightDeadzone) {
+                bulletSpeedX = (rawRX / 128.0) * 10.0; // Prędkość 10.0 px/klatkę
             }
-           break;
-
-           case 1:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("TR");
+        if (Math.abs(rawRY) > rightDeadzone) {
+               bulletSpeedY = (rawRY / 128.0) * 10.0;
             }
-           break;
 
-           case 2:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("ZL");
-            }
-           break;
+        boolean isAiming = (bulletSpeedX != 0 || bulletSpeedY != 0);
 
-           case 3:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("ZR");
-            }
-           break;
+        // 1. Obsługa wystrzału pocisku (np. maksymalnie raz na 200 milisekund)
+        long now = System.currentTimeMillis();
+        if (btnShoot && (now - lastShootTime > 200)) {
+            lastShootTime = now;
 
-           case 4:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("SELECT");
+            if (!isAiming) {
+                bulletSpeedX = 10.0;
+                bulletSpeedY = 0.0;
             }
-           break;
 
-           case 5:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("START");
-            }
-           break;
 
-           case 6:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("ANALOG");
-            }
-           break;
+    // Tworzymy pocisk w centrum gracza (środek prostokąta gracza)
+            double startX = player.getTranslateX() + 11;
+            double startY = player.getTranslateY() + 11;
 
-           case 7:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("1");
-            }
-           break;
-
-           case 8:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("2");
-            }
-           break;
-
-           case 9:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("3");
-            }
-           break;
-
-           case 10:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("4");
-            }
-           break;
-
-           case 11:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("N");
-            }
-           break;
-
-           case 12:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("E");
-            }
-           break;
-
-           case 13:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("S");
-            }
-           break;
-
-           case 14:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("W");
-            }
-           break;
-
-           case 15:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("L_PRESSED");
-            }
-           break;
-
-           case 16:
-            {
-             if(newValue.pad_state.buttons[i]) System.out.println("R_PRESSED");
-            }
-           break;
-          }
+    // Domyślnie leci w prawo (lub w górę - do wyboru: speedX=8, speedY=0)
+            Bullet b = new Bullet(startX, startY, bulletSpeedX, bulletSpeedY);
+            bullets.add(b);
+            root.getChildren().add(b.shape);
         }
 
-       if(newValue.pad_state.analog_mode)
-        {
-         System.out.println("LX:" + newValue.pad_state.LX);
-         System.out.println("LY:" + newValue.pad_state.LY);
-         System.out.println("RX:" + newValue.pad_state.RX);
-         System.out.println("RY:" + newValue.pad_state.RY);
+// 2. Aktualizacja i ruch wszystkich pocisków na ekranie
+        List<Bullet> toRemove = new ArrayList<>();
+        for (Bullet b : bullets) {
+            b.shape.setTranslateX(b.shape.getTranslateX() + b.speedX);
+            b.shape.setTranslateY(b.shape.getTranslateY() + b.speedY);
+
+    // Trafienie pocisku w cel (czerwony kwadrat)
+            if (b.shape.getBoundsInParent().intersects(target.getBoundsInParent())) {
+                System.out.println("Trafienie pociskiem!");
+                respawnTarget();
+                toRemove.add(b);
+            }
+    // Wylot poza ekran
+            else if (b.shape.getTranslateX() > 960 || b.shape.getTranslateX() < 0 ||
+                    b.shape.getTranslateY() > 600 || b.shape.getTranslateY() < 0) {
+                toRemove.add(b);
+            }
         }
-      }
-    
-    
-    
- 
- 
 
- public void item_1()
-  {
-   System.out.println("item 1");
-  } 
- 
- public void exit_dialog()
-  {
-   System.out.println("exit dialog");
-   
+// 3. Czyszczenie usuniętych pocisków z widoku i pamięci
+        for (Bullet b : toRemove) {
+            root.getChildren().remove(b.shape);
+            bullets.remove(b);
+        }
 
-   Alert alert = new Alert(AlertType.CONFIRMATION,
-                           "Do you really want to exit the program?.", 
- 			    ButtonType.YES, ButtonType.NO);
+        // 3. Analog (uwzględniamy środek na poziomie 128 oraz strefę martwą)
+        if (moveX == 0 && moveY == 0) {
+            double deadzone = 15.0;
+            //double centerOffset = 128.0; // Środek analoga to zazwyczaj 128 w skali 0-255
 
-   alert.setResizable(true);
-   alert.onShownProperty().addListener(e -> { 
-                                             Platform.runLater(() -> alert.setResizable(false)); 
-                                            });
+            //double adjustedLX = rawLX - centerOffset;
+            //double adjustedLY = rawLY - centerOffset;
 
-  Optional<ButtonType> result = alert.showAndWait();
-  if (result.get() == ButtonType.YES)
-   {
-    Platform.exit();
-   } 
-  else 
-   {
-   }
+            if (Math.abs(rawLX) > deadzone) {
+                moveX = rawLX / 128.0;
+            }
+            if (Math.abs(rawLY) > deadzone) {
+                moveY = rawLY / 128.0;
+            }
+        }
 
-  }
+        player.setTranslateX(player.getTranslateX() + (moveX * 3.0));
+        player.setTranslateY(player.getTranslateY() + (moveY * 3.0));
+
+        if (player.getTranslateX() < 0) player.setTranslateX(0);
+        if (player.getTranslateX() > 930) player.setTranslateX(930);
+        if (player.getTranslateY() < 0) player.setTranslateY(0);
+        if (player.getTranslateY() > 570) player.setTranslateY(570);
+
+        if (player.getBoundsInParent().intersects(target.getBoundsInParent())) {
+            System.out.println("Punkt zebrany!");
+            respawnTarget();
+        }
+    }
+
+    private void respawnTarget() {
+        double rx = random.nextInt(900) + 30;
+        double ry = random.nextInt(540) + 30;
+        target.setTranslateX(rx);
+        target.setTranslateY(ry);
+    }
+
+    @Override
+    public void stop() {
+        if (g_s != null) g_s.cancel();
+    }
 }
