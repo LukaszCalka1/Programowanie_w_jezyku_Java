@@ -26,11 +26,11 @@
      
       public static void main(String[] args) throws Exception 
        {  
-        InetAddress my_ip = InetAddress.getByName("10.10.30.208");
+        InetAddress my_ip = InetAddress.getByName("10.10.100.161");
         DatagramSocket ds = new DatagramSocket(6000, my_ip);
         
         
-        InetAddress IPAddress = InetAddress.getByName("10.10.30.201");
+        InetAddress IPAddress = InetAddress.getByName("10.10.30.204");
         
         Position position = new Position();
         
