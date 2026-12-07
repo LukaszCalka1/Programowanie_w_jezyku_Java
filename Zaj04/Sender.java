@@ -26,7 +26,7 @@
      
       public static void main(String[] args) throws Exception 
        {  
-        InetAddress my_ip = InetAddress.getByName("10.10.100.161");
+        InetAddress my_ip = InetAddress.getByName("10.10.10.182");
         DatagramSocket ds = new DatagramSocket(6000, my_ip);
         
         
