@@ -26,8 +26,8 @@ public abstract class MyShape {
 class MyCircle extends MyShape {
     private double radius;
 
-    public MyCircle(double radius) {
-        super(Color.CORNFLOWERBLUE);  //na razie stały kolor
+    public MyCircle(double radius, Color color) {
+        super(color);
         this.radius = radius;
     }
 
@@ -57,8 +57,8 @@ class MyRectangle extends MyShape {
     protected double width;
     protected double height;
 
-    public MyRectangle(double width, double height) {
-        super(Color.LIGHTGREEN);
+    public MyRectangle(double width, double height, Color color) {
+        super(color);
         this.width = width;
         this.height = height;
     }
@@ -84,9 +84,8 @@ class MyRectangle extends MyShape {
 
 // 3. KWADRAT (dziedziczy po prostokącie!)
 class MySquare extends MyRectangle {
-    public MySquare(double side) {
-        super(side, side);
-        this.color = Color.ORANGE; // inny kolor dla odróżnienia
+    public MySquare(double side, Color color) {
+        super(side, side, color);
     }
 
     @Override
@@ -97,11 +96,11 @@ class MySquare extends MyRectangle {
 
 // 4. TRÓJKĄT (równoramienny na podstawie szerokości i wysokości)
 class MyTriangle extends MyShape {
-    private double base;
-    private double height;
+    protected double base;
+    protected double height;
 
-    public MyTriangle(double base, double height) {
-        super(Color.SALMON);
+    public MyTriangle(double base, double height, Color color) {
+        super(color);
         this.base = base;
         this.height = height;
     }
@@ -120,6 +119,42 @@ class MyTriangle extends MyShape {
     public void draw(GraphicsContext gc, double x, double y) {
         double[] xPoints = { x, x + base / 2.0, x + base };
         double[] yPoints = { y + height, y, y + height };
+
+        gc.setFill(color);
+        gc.fillPolygon(xPoints, yPoints, 3);
+        gc.setStroke(Color.BLACK);
+        gc.strokePolygon(xPoints, yPoints, 3);
+    }
+}
+
+
+// TRÓJKĄT RÓWNOBOCZNY
+class MyEquilateralTriangle extends MyTriangle {
+    public MyEquilateralTriangle(double side, Color color) {
+        // Wysokość trójkąta równobocznego: h = (a * sqrt(3)) / 2
+        super(side, (side * Math.sqrt(3)) / 2.0, color);
+    }
+}
+
+
+// TRÓJKĄT RÓWNORAMIENNY
+class MyIsoscelesTriangle extends MyTriangle {
+    public MyIsoscelesTriangle(double base, double height, Color color) {
+        super(base, height, color);
+    }
+}
+
+// TRÓJKĄT PROSTOKĄTNY
+class MyRightTriangle extends MyTriangle {
+    public MyRightTriangle(double a, double b, Color color) {
+        super(a, b, color); // a = podstawa, b = wysokość
+    }
+
+    // Nadpisujemy draw(), aby narysować kąt prosty w lewym dolnym rogu
+    @Override
+    public void draw(GraphicsContext gc, double x, double y) {
+        double[] xPoints = { x, x, x + base };
+        double[] yPoints = { y, y + height, y + height };
 
         gc.setFill(color);
         gc.fillPolygon(xPoints, yPoints, 3);

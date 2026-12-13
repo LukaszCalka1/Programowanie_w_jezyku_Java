@@ -160,18 +160,37 @@ public class JavaFXApp extends Application{
         try {
             switch (type) {
                 case "CIRCLE":
-                    return new MyCircle(Double.parseDouble(parts[1].trim()));
+                    return new MyCircle(
+                            Double.parseDouble(parts[1].trim()),
+                            parseColor( parts, 2 )
+                            );
                 case "RECTANGLE":
                     return new MyRectangle(
                             Double.parseDouble(parts[1].trim()),
-                            Double.parseDouble(parts[2].trim())
+                            Double.parseDouble(parts[2].trim()),
+                            parseColor( parts, 3 )
                     );
                 case "SQUARE":
-                    return new MySquare(Double.parseDouble(parts[1].trim()));
-                case "TRIANGLE":
-                    return new MyTriangle(
+                    return new MySquare(
                             Double.parseDouble(parts[1].trim()),
-                            Double.parseDouble(parts[2].trim())
+                            parseColor( parts, 2 )
+                    );
+                case "EQUILATERAL":
+                    return new MyEquilateralTriangle(
+                            Double.parseDouble(parts[1].trim()),
+                            parseColor( parts, 2 )
+                    );
+                case "ISOSCELES":
+                    return new MyIsoscelesTriangle(
+                            Double.parseDouble(parts[1].trim()),
+                            Double.parseDouble(parts[2].trim()),
+                            parseColor( parts, 3 )
+                    );
+                case "RIGHT_TRIANGLE":
+                    return new MyRightTriangle(
+                            Double.parseDouble(parts[1].trim()),
+                            Double.parseDouble(parts[2].trim()),
+                            parseColor( parts, 3 )
                     );
                 default:
                     System.out.println("Nieznana figura: " + type);
@@ -206,6 +225,13 @@ public class JavaFXApp extends Application{
                 y += stepY;
             }
         }
+    }
+
+    private Color parseColor(String[] parts, int colorIndex) {
+        if (parts.length > colorIndex && !parts[colorIndex].trim().isEmpty()) {
+            return Color.web(parts[colorIndex].trim());
+        }
+        return Color.TRANSPARENT; // brak koloru = samo obramowanie
     }
 }
 
