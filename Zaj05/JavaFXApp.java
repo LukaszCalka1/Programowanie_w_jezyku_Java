@@ -10,7 +10,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.canvas.*;
 
 
-
 import java.util.*;
 
 import javafx.concurrent.*;
@@ -31,7 +30,7 @@ public class JavaFXApp extends Application{
     Stage stage;
 
     private List<MyShape> shapes = new ArrayList<>();
-    private Canvas canvas = new Canvas(960, 560);
+    private Canvas canvas = new Canvas( 960, 560 );
 
 
     public static void main( String[] args ){
@@ -63,10 +62,10 @@ public class JavaFXApp extends Application{
                      BufferedReader reader = new BufferedReader( new InputStreamReader( in ) ) ){
                     shapes.clear(); // czyścimy poprzednie figury
                     String line;
-                    while ((line = reader.readLine()) != null) {
-                        MyShape shape = parseShape(line);
-                        if (shape != null) {
-                            shapes.add(shape);
+                    while( (line = reader.readLine()) != null ){
+                        MyShape shape = parseShape( line );
+                        if( shape != null ){
+                            shapes.add( shape );
                         }
                     }
                     drawShapes();
@@ -96,16 +95,16 @@ public class JavaFXApp extends Application{
         menu2.getItems().add( menuItem21 );
         menu2.getItems().add( menuItem22 );
 
-        menuItem21.setOnAction(e -> {
+        menuItem21.setOnAction( e -> {
             // Sortowanie po kategorii (alfabetycznie)
-            shapes.sort(Comparator.comparing(MyShape::getCategory));
+            shapes.sort( Comparator.comparing( MyShape::getCategory ) );
             drawShapes();
-        });
-        menuItem22.setOnAction(e -> {
+        } );
+        menuItem22.setOnAction( e -> {
             // Sortowanie po polu powierzchni (rosnąco)
-            shapes.sort(Comparator.comparingDouble(MyShape::getArea));
+            shapes.sort( Comparator.comparingDouble( MyShape::getArea ) );
             drawShapes();
-        });
+        } );
 
         MenuBar menuBar = new MenuBar();
 
@@ -114,7 +113,7 @@ public class JavaFXApp extends Application{
 
 
         //VBox vBox = new VBox( menuBar );
-        VBox vBox = new VBox(menuBar, canvas);
+        VBox vBox = new VBox( menuBar, canvas );
 
         Scene scene = new Scene( vBox, 960, 600 );
 
@@ -152,84 +151,90 @@ public class JavaFXApp extends Application{
 
     }
 
-    private MyShape parseShape(String line) {
-        if (line.trim().isEmpty()) return null;
-        String[] parts = line.split(",");
+    private MyShape parseShape( String line ){
+        if( line.trim().isEmpty() ) return null;
+        String[] parts = line.split( "," );
         String type = parts[0].trim().toUpperCase();
 
-        try {
-            switch (type) {
+        try{
+            switch( type ){
                 case "CIRCLE":
                     return new MyCircle(
-                            Double.parseDouble(parts[1].trim()),
+                            Double.parseDouble( parts[1].trim() ),
                             parseColor( parts, 2 )
-                            );
+                    );
                 case "RECTANGLE":
                     return new MyRectangle(
-                            Double.parseDouble(parts[1].trim()),
-                            Double.parseDouble(parts[2].trim()),
+                            Double.parseDouble( parts[1].trim() ),
+                            Double.parseDouble( parts[2].trim() ),
                             parseColor( parts, 3 )
                     );
                 case "SQUARE":
                     return new MySquare(
-                            Double.parseDouble(parts[1].trim()),
+                            Double.parseDouble( parts[1].trim() ),
                             parseColor( parts, 2 )
                     );
                 case "EQUILATERAL":
                     return new MyEquilateralTriangle(
-                            Double.parseDouble(parts[1].trim()),
+                            Double.parseDouble( parts[1].trim() ),
                             parseColor( parts, 2 )
                     );
                 case "ISOSCELES":
                     return new MyIsoscelesTriangle(
-                            Double.parseDouble(parts[1].trim()),
-                            Double.parseDouble(parts[2].trim()),
+                            Double.parseDouble( parts[1].trim() ),
+                            Double.parseDouble( parts[2].trim() ),
                             parseColor( parts, 3 )
                     );
                 case "RIGHT_TRIANGLE":
                     return new MyRightTriangle(
-                            Double.parseDouble(parts[1].trim()),
-                            Double.parseDouble(parts[2].trim()),
+                            Double.parseDouble( parts[1].trim() ),
+                            Double.parseDouble( parts[2].trim() ),
+                            parseColor( parts, 3 )
+                    );
+                case "ELLIPSE":
+                    return new MyEllipse(
+                            Double.parseDouble( parts[1].trim() ),
+                            Double.parseDouble( parts[2].trim() ),
                             parseColor( parts, 3 )
                     );
                 default:
-                    System.out.println("Nieznana figura: " + type);
+                    System.out.println( "Nieznana figura: " + type );
                     return null;
             }
-        } catch (Exception e) {
-            System.err.println("Błąd w linii: " + line);
+        } catch( Exception e ){
+            System.err.println( "Błąd w linii: " + line );
             return null;
         }
     }
 
-    private void drawShapes() {
+    private void drawShapes(){
         GraphicsContext gc = canvas.getGraphicsContext2D();
-        gc.clearRect(0, 0, canvas.getWidth(), canvas.getHeight()); // wyczyść ekran
+        gc.clearRect( 0, 0, canvas.getWidth(), canvas.getHeight() ); // wyczyść ekran
 
         double x = 30;
         double y = 30;
         double stepX = 160; // odstęp w poziomie
         double stepY = 160; // odstęp w pionie
 
-        for (MyShape shape : shapes) {
+        for( MyShape shape : shapes ){
             // Polimorfizm w akcji - wywołujemy draw() nie wiedząc, jaka to konkretnie figura
-            shape.draw(gc, x, y);
+            shape.draw( gc, x, y );
 
             // Podpis z nazwą i obliczonym polem
-            gc.setFill(Color.BLACK);
-            gc.fillText(String.format("%s (P=%.1f)", shape.getCategory(), shape.getArea()), x, y - 8);
+            gc.setFill( Color.BLACK );
+            gc.fillText( String.format( "%s (P=%.1f)", shape.getCategory(), shape.getArea() ), x, y - 8 );
 
             x += stepX;
-            if (x + stepX > canvas.getWidth()) {
+            if( x + stepX > canvas.getWidth() ){
                 x = 30;
                 y += stepY;
             }
         }
     }
 
-    private Color parseColor(String[] parts, int colorIndex) {
-        if (parts.length > colorIndex && !parts[colorIndex].trim().isEmpty()) {
-            return Color.web(parts[colorIndex].trim());
+    private Color parseColor( String[] parts, int colorIndex ){
+        if( parts.length > colorIndex && !parts[colorIndex].trim().isEmpty() ){
+            return Color.web( parts[colorIndex].trim() );
         }
         return Color.TRANSPARENT; // brak koloru = samo obramowanie
     }

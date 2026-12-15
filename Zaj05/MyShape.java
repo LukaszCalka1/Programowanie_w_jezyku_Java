@@ -21,6 +21,35 @@ public abstract class MyShape {
 }
 
 
+//ELIPSA
+class MyEllipse extends MyShape {
+    private double a;
+    private double b;
+
+    public MyEllipse(double a, double b, Color color) {
+        super(color);
+        this.a = a;
+        this.b = b;
+    }
+
+    @Override
+    public double getArea(){
+        return a*b*Math.PI;
+    }
+
+    @java.lang.Override
+    public String getCategory(){
+        return "Ellipse";
+    }
+
+    @Override
+    public void draw(GraphicsContext gc, double x, double y) {
+        gc.setFill(color);
+        gc.fillOval(x, y, a * 2, b * 2);
+        gc.setStroke(Color.BLACK);
+        gc.strokeOval(x, y, a * 2, b * 2);
+    }
+}
 
 //1. KOŁO
 class MyCircle extends MyShape {
